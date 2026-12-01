@@ -1,0 +1,48 @@
+{
+  "spots": [
+    "biarritz"
+  ],
+  "n_images": 212,
+  "class_counts": {
+    "0-2": 18,
+    "2-4": 87,
+    "4-6": 67,
+    "6-8": 26,
+    "8+": 14
+  },
+  "results": {
+    "majority_class": {
+      "accuracy": 0.41,
+      "balanced_accuracy": 0.2,
+      "hs_mae_m": 0.521
+    },
+    "season": {
+      "accuracy": 0.264,
+      "balanced_accuracy": 0.366,
+      "within_one_class": 0.698,
+      "hs_mae_m": 0.445,
+      "hs_corr": 0.501
+    },
+    "whitewater": {
+      "accuracy": 0.547,
+      "balanced_accuracy": 0.645,
+      "within_one_class": 0.976,
+      "hs_mae_m": 0.233,
+      "hs_corr": 0.892
+    },
+    "cnn": {
+      "accuracy": 0.651,
+      "balanced_accuracy": 0.526,
+      "within_one_class": 0.976,
+      "hs_mae_m": 0.213,
+      "hs_corr": 0.9
+    },
+    "cnn+white": {
+      "accuracy": 0.656,
+      "balanced_accuracy": 0.529,
+      "within_one_class": 0.976,
+      "hs_mae_m": 0.206,
+      "hs_corr": 0.909
+    }
+  }
+}

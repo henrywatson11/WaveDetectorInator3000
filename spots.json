@@ -1,0 +1,10 @@
+[
+  {
+    "name": "biarritz",
+    "lat": 43.4832,
+    "lon": -1.5615,
+    "half_size_m": 1500,
+    "cloud_check_m": 3000,
+    "wave_point": { "lat": 43.50, "lon": -1.65, "era5_lat": 43.5, "era5_lon": -2.0 }
+  }
+]

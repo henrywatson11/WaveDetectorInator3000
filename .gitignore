@@ -1,0 +1,3 @@
+# Downloaded satellite images (re-create with gee_download.py)
+data/**/*.png
+__pycache__/
