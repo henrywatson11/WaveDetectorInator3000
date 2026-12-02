@@ -1,0 +1,331 @@
+{
+  "train_spots": [
+    "anchor_point",
+    "biarritz",
+    "ericeira",
+    "hossegor",
+    "huntington",
+    "jeffreys_bay",
+    "mundaka",
+    "nazare",
+    "puerto_escondido",
+    "supertubos"
+  ],
+  "test_spots": [
+    "guincho",
+    "lacanau",
+    "ocean_beach",
+    "zarautz"
+  ],
+  "n_train": 3740,
+  "n_test": 1261,
+  "test_class_counts": {
+    "0-2": 87,
+    "2-4": 377,
+    "4-6": 397,
+    "6-8": 247,
+    "8+": 153
+  },
+  "results": {
+    "overall": {
+      "majority_class": {
+        "n": 1261,
+        "accuracy": 0.299,
+        "balanced_accuracy": 0.2,
+        "within_one_class": 0.683,
+        "hs_mae_m": 0.583,
+        "hs_corr": -0.0
+      },
+      "whitewater": {
+        "n": 1261,
+        "accuracy": 0.38,
+        "balanced_accuracy": 0.527,
+        "within_one_class": 0.868,
+        "hs_mae_m": 0.356,
+        "hs_corr": 0.838
+      },
+      "cnn": {
+        "n": 1261,
+        "accuracy": 0.415,
+        "balanced_accuracy": 0.359,
+        "within_one_class": 0.869,
+        "hs_mae_m": 0.617,
+        "hs_corr": 0.684
+      },
+      "cnn+white": {
+        "n": 1261,
+        "accuracy": 0.448,
+        "balanced_accuracy": 0.389,
+        "within_one_class": 0.897,
+        "hs_mae_m": 0.495,
+        "hs_corr": 0.791
+      }
+    },
+    "per_spot": {
+      "guincho": {
+        "majority_class": {
+          "n": 586,
+          "accuracy": 0.184,
+          "balanced_accuracy": 0.2,
+          "within_one_class": 0.5,
+          "hs_mae_m": 0.667,
+          "hs_corr": 0.0
+        },
+        "whitewater": {
+          "n": 586,
+          "accuracy": 0.473,
+          "balanced_accuracy": 0.576,
+          "within_one_class": 0.947,
+          "hs_mae_m": 0.334,
+          "hs_corr": 0.855
+        },
+        "cnn": {
+          "n": 586,
+          "accuracy": 0.505,
+          "balanced_accuracy": 0.398,
+          "within_one_class": 0.951,
+          "hs_mae_m": 0.406,
+          "hs_corr": 0.794
+        },
+        "cnn+white": {
+          "n": 586,
+          "accuracy": 0.548,
+          "balanced_accuracy": 0.435,
+          "within_one_class": 0.969,
+          "hs_mae_m": 0.376,
+          "hs_corr": 0.846
+        }
+      },
+      "lacanau": {
+        "majority_class": {
+          "n": 205,
+          "accuracy": 0.434,
+          "balanced_accuracy": 0.2,
+          "within_one_class": 0.815,
+          "hs_mae_m": 0.532,
+          "hs_corr": 0.0
+        },
+        "whitewater": {
+          "n": 205,
+          "accuracy": 0.337,
+          "balanced_accuracy": 0.477,
+          "within_one_class": 0.868,
+          "hs_mae_m": 0.379,
+          "hs_corr": 0.795
+        },
+        "cnn": {
+          "n": 205,
+          "accuracy": 0.239,
+          "balanced_accuracy": 0.32,
+          "within_one_class": 0.688,
+          "hs_mae_m": 0.645,
+          "hs_corr": 0.702
+        },
+        "cnn+white": {
+          "n": 205,
+          "accuracy": 0.273,
+          "balanced_accuracy": 0.315,
+          "within_one_class": 0.756,
+          "hs_mae_m": 0.431,
+          "hs_corr": 0.7
+        }
+      },
+      "ocean_beach": {
+        "majority_class": {
+          "n": 268,
+          "accuracy": 0.321,
+          "balanced_accuracy": 0.2,
+          "within_one_class": 0.787,
+          "hs_mae_m": 0.369,
+          "hs_corr": 0.0
+        },
+        "whitewater": {
+          "n": 268,
+          "accuracy": 0.146,
+          "balanced_accuracy": 0.477,
+          "within_one_class": 0.653,
+          "hs_mae_m": 0.301,
+          "hs_corr": 0.686
+        },
+        "cnn": {
+          "n": 268,
+          "accuracy": 0.429,
+          "balanced_accuracy": 0.351,
+          "within_one_class": 0.862,
+          "hs_mae_m": 0.982,
+          "hs_corr": 0.662
+        },
+        "cnn+white": {
+          "n": 268,
+          "accuracy": 0.474,
+          "balanced_accuracy": 0.346,
+          "within_one_class": 0.903,
+          "hs_mae_m": 0.474,
+          "hs_corr": 0.634
+        }
+      },
+      "zarautz": {
+        "majority_class": {
+          "n": 202,
+          "accuracy": 0.465,
+          "balanced_accuracy": 0.2,
+          "within_one_class": 0.941,
+          "hs_mae_m": 0.679,
+          "hs_corr": 0.0
+        },
+        "whitewater": {
+          "n": 202,
+          "accuracy": 0.465,
+          "balanced_accuracy": 0.508,
+          "within_one_class": 0.921,
+          "hs_mae_m": 0.468,
+          "hs_corr": 0.831
+        },
+        "cnn": {
+          "n": 202,
+          "accuracy": 0.312,
+          "balanced_accuracy": 0.38,
+          "within_one_class": 0.827,
+          "hs_mae_m": 0.719,
+          "hs_corr": 0.527
+        },
+        "cnn+white": {
+          "n": 202,
+          "accuracy": 0.302,
+          "balanced_accuracy": 0.354,
+          "within_one_class": 0.822,
+          "hs_mae_m": 0.931,
+          "hs_corr": 0.536
+        }
+      }
+    },
+    "calibrated_10_days": {
+      "whitewater": {
+        "guincho": {
+          "n": 576.0,
+          "accuracy": 0.533,
+          "balanced_accuracy": 0.405,
+          "within_one_class": 0.98,
+          "hs_mae_m": 0.347,
+          "hs_corr": 0.855
+        },
+        "lacanau": {
+          "n": 195.0,
+          "accuracy": 0.526,
+          "balanced_accuracy": 0.392,
+          "within_one_class": 0.927,
+          "hs_mae_m": 0.371,
+          "hs_corr": 0.796
+        },
+        "ocean_beach": {
+          "n": 258.0,
+          "accuracy": 0.502,
+          "balanced_accuracy": 0.363,
+          "within_one_class": 0.982,
+          "hs_mae_m": 0.301,
+          "hs_corr": 0.683
+        },
+        "zarautz": {
+          "n": 192.0,
+          "accuracy": 0.522,
+          "balanced_accuracy": 0.466,
+          "within_one_class": 0.974,
+          "hs_mae_m": 0.268,
+          "hs_corr": 0.828
+        },
+        "overall_first_repeat": {
+          "n": 1221,
+          "accuracy": 0.544,
+          "balanced_accuracy": 0.541,
+          "within_one_class": 0.961,
+          "hs_mae_m": 0.354,
+          "hs_corr": 0.82
+        }
+      },
+      "cnn": {
+        "guincho": {
+          "n": 576.0,
+          "accuracy": 0.495,
+          "balanced_accuracy": 0.507,
+          "within_one_class": 0.952,
+          "hs_mae_m": 0.415,
+          "hs_corr": 0.794
+        },
+        "lacanau": {
+          "n": 195.0,
+          "accuracy": 0.501,
+          "balanced_accuracy": 0.385,
+          "within_one_class": 0.931,
+          "hs_mae_m": 0.393,
+          "hs_corr": 0.702
+        },
+        "ocean_beach": {
+          "n": 258.0,
+          "accuracy": 0.523,
+          "balanced_accuracy": 0.305,
+          "within_one_class": 0.968,
+          "hs_mae_m": 0.315,
+          "hs_corr": 0.597
+        },
+        "zarautz": {
+          "n": 192.0,
+          "accuracy": 0.4,
+          "balanced_accuracy": 0.263,
+          "within_one_class": 0.908,
+          "hs_mae_m": 0.395,
+          "hs_corr": 0.317
+        },
+        "overall_first_repeat": {
+          "n": 1221,
+          "accuracy": 0.476,
+          "balanced_accuracy": 0.472,
+          "within_one_class": 0.923,
+          "hs_mae_m": 0.412,
+          "hs_corr": 0.779
+        }
+      },
+      "cnn+white": {
+        "guincho": {
+          "n": 576.0,
+          "accuracy": 0.545,
+          "balanced_accuracy": 0.528,
+          "within_one_class": 0.965,
+          "hs_mae_m": 0.365,
+          "hs_corr": 0.846
+        },
+        "lacanau": {
+          "n": 195.0,
+          "accuracy": 0.484,
+          "balanced_accuracy": 0.344,
+          "within_one_class": 0.921,
+          "hs_mae_m": 0.409,
+          "hs_corr": 0.701
+        },
+        "ocean_beach": {
+          "n": 258.0,
+          "accuracy": 0.517,
+          "balanced_accuracy": 0.281,
+          "within_one_class": 0.977,
+          "hs_mae_m": 0.316,
+          "hs_corr": 0.638
+        },
+        "zarautz": {
+          "n": 192.0,
+          "accuracy": 0.407,
+          "balanced_accuracy": 0.242,
+          "within_one_class": 0.941,
+          "hs_mae_m": 0.376,
+          "hs_corr": 0.532
+        },
+        "overall_first_repeat": {
+          "n": 1221,
+          "accuracy": 0.505,
+          "balanced_accuracy": 0.468,
+          "within_one_class": 0.958,
+          "hs_mae_m": 0.349,
+          "hs_corr": 0.807
+        }
+      }
+    }
+  }
+}
