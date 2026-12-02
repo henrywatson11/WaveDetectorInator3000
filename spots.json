@@ -1,10 +1,62 @@
 [
   {
     "name": "biarritz",
-    "lat": 43.4832,
-    "lon": -1.5615,
-    "half_size_m": 1500,
-    "cloud_check_m": 3000,
+    "lat": 43.4832, "lon": -1.5615,
+    "half_size_m": 1500, "cloud_check_m": 3000,
     "wave_point": { "lat": 43.50, "lon": -1.65, "era5_lat": 43.5, "era5_lon": -2.0 }
+  },
+  {
+    "name": "hossegor",
+    "lat": 43.6720, "lon": -1.4440,
+    "half_size_m": 1500, "cloud_check_m": 3000,
+    "wave_point": { "lat": 43.67, "lon": -1.52, "era5_lat": 44.0, "era5_lon": -2.0 }
+  },
+  {
+    "name": "mundaka",
+    "lat": 43.4080, "lon": -2.6970,
+    "half_size_m": 1500, "cloud_check_m": 3000,
+    "wave_point": { "lat": 43.47, "lon": -2.70, "era5_lat": 43.5, "era5_lon": -3.0 }
+  },
+  {
+    "name": "nazare",
+    "lat": 39.6080, "lon": -9.0790,
+    "half_size_m": 1500, "cloud_check_m": 3000,
+    "wave_point": { "lat": 39.61, "lon": -9.16, "era5_lat": 39.5, "era5_lon": -9.5 }
+  },
+  {
+    "name": "supertubos",
+    "lat": 39.3440, "lon": -9.3630,
+    "half_size_m": 1500, "cloud_check_m": 3000,
+    "wave_point": { "lat": 39.34, "lon": -9.44, "era5_lat": 39.5, "era5_lon": -9.5 }
+  },
+  {
+    "name": "ericeira",
+    "lat": 38.9880, "lon": -9.4200,
+    "half_size_m": 1500, "cloud_check_m": 3000,
+    "wave_point": { "lat": 38.99, "lon": -9.48, "era5_lat": 39.0, "era5_lon": -9.5 }
+  },
+  {
+    "name": "anchor_point",
+    "lat": 30.5450, "lon": -9.7100,
+    "half_size_m": 1500, "cloud_check_m": 3000,
+    "wave_point": { "lat": 30.55, "lon": -9.79, "era5_lat": 30.5, "era5_lon": -10.0 }
+  },
+  {
+    "name": "jeffreys_bay",
+    "lat": -34.0490, "lon": 24.9300,
+    "half_size_m": 1500, "cloud_check_m": 3000,
+    "wave_point": { "lat": -34.09, "lon": 24.96, "era5_lat": -34.5, "era5_lon": 25.0 }
+  },
+  {
+    "name": "huntington",
+    "lat": 33.6550, "lon": -118.0050,
+    "half_size_m": 1500, "cloud_check_m": 3000,
+    "wave_point": { "lat": 33.61, "lon": -118.05, "era5_lat": 33.5, "era5_lon": -118.5 }
+  },
+  {
+    "name": "puerto_escondido",
+    "lat": 15.8570, "lon": -97.0620,
+    "half_size_m": 1500, "cloud_check_m": 3000,
+    "wave_point": { "lat": 15.82, "lon": -97.08, "era5_lat": 15.5, "era5_lon": -97.0 }
   }
 ]

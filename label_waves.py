@@ -23,6 +23,7 @@ import csv
 import json
 import os
 import sys
+import time
 
 import requests
 
@@ -34,11 +35,19 @@ BINS = [(2, "0-2"), (4, "2-4"), (6, "4-6"), (8, "6-8"), (float("inf"), "8+")]
 
 
 def fetch(lat, lon, model, start, end):
-    r = requests.get(API, params={
+    params = {
         "latitude": lat, "longitude": lon, "timezone": "GMT", "models": model,
         "start_date": start, "end_date": end,
         "hourly": "wave_height,wave_period,wave_direction",
-    }, timeout=120)
+    }
+    # The free API rate-limits long multi-year requests; back off and retry.
+    for wait in (0, 30, 60, 120, 240):
+        if wait:
+            print(f"  rate limited, waiting {wait}s ...", flush=True)
+            time.sleep(wait)
+        r = requests.get(API, params=params, timeout=120)
+        if r.status_code != 429:
+            break
     r.raise_for_status()
     j = r.json()
     h = j["hourly"]
@@ -98,7 +107,21 @@ def main():
         if last >= MF_START:
             mf, mf_cell = fetch(mf_lat, mf_lon, "meteofrance_wave", max(first, MF_START), last)
 
-        counts, overlap = {}, []
+        # ERA5's 0.5° cell is often well offshore of the break (or more exposed
+        # than it), so it can read 20-30% high or low. Where both models exist,
+        # scale ERA5 to match Météo-France on average so labels from the two
+        # periods are consistent within a spot.
+        overlap = []
+        for r in rows:
+            key = nearest_hour(r["date"], r["time_utc"])
+            mf_v, era_v = mf.get(key), era.get(key)
+            if mf_v and era_v and mf_v[0] is not None and era_v[0] is not None:
+                overlap.append((era_v[0], mf_v[0]))
+        era_scale = 1.0
+        if len(overlap) >= 30:
+            era_scale = sum(m for _, m in overlap) / sum(e for e, _ in overlap)
+
+        counts = {}
         for r in rows:
             key = nearest_hour(r["date"], r["time_utc"])
             mf_v, era_v = mf.get(key), era.get(key)
@@ -106,11 +129,10 @@ def main():
                 (hs, per, d), src = mf_v, "meteofrance"
             elif era_v and era_v[0] is not None:
                 (hs, per, d), src = era_v, "era5"
+                hs = round(hs * era_scale, 2)
             else:
                 hs = per = d = None
                 src = "none"
-            if mf_v and era_v and mf_v[0] is not None and era_v[0] is not None:
-                overlap.append((era_v[0], mf_v[0]))
 
             r["hs_m"] = "" if hs is None else hs
             r["period_s"] = "" if per is None else per
@@ -137,7 +159,8 @@ def main():
         if overlap:
             mean_e = sum(e for e, _ in overlap) / len(overlap)
             mean_m = sum(m for _, m in overlap) / len(overlap)
-            print(f"  overlap check ({len(overlap)} dates): ERA5 mean {mean_e:.2f} m vs Météo-France {mean_m:.2f} m")
+            print(f"  overlap check ({len(overlap)} dates): ERA5 mean {mean_e:.2f} m vs Météo-France {mean_m:.2f} m"
+                  f" -> ERA5 scaled x{era_scale:.2f}")
 
 
 if __name__ == "__main__":

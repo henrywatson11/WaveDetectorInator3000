@@ -20,6 +20,7 @@ import json
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import ee
 import requests
@@ -112,6 +113,7 @@ def main():
     ap.add_argument("--max-cloud", type=float, default=5.0, help="max %% bad pixels around the spot")
     ap.add_argument("--out", default=os.path.join(here, "data"))
     ap.add_argument("--list-only", action="store_true")
+    ap.add_argument("--workers", type=int, default=8, help="parallel downloads")
     args = ap.parse_args()
 
     ee.Initialize(project=PROJECT)
@@ -138,20 +140,30 @@ def main():
             with open(index_path) as f:
                 old = {r["date"]: r for r in csv.DictReader(f)}
 
+        def fetch_one(i, im):
+            """Download if missing; return True if the image is on disk afterwards."""
+            path = os.path.join(out_dir, f"{name}_{im['date']}.png")
+            if os.path.exists(path):
+                return True
+            try:
+                download(im["id"], region, path)
+            except BlankImage as e:
+                print(f"  [{i}/{len(images)}] {im['date']} skipped: {e}", flush=True)
+                return False
+            except Exception as e:
+                print(f"  [{i}/{len(images)}] {im['date']} FAILED: {e}", flush=True)
+                return False
+            print(f"  [{i}/{len(images)}] {name}_{im['date']}.png  cloud {im['cloud_pct']}%", flush=True)
+            return True
+
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:
+            ok = list(pool.map(fetch_one, range(1, len(images) + 1), images))
+
         rows = []
-        for i, im in enumerate(images, 1):
+        for im, present in zip(images, ok):
+            if not present:
+                continue
             fname = f"{name}_{im['date']}.png"
-            path = os.path.join(out_dir, fname)
-            if not os.path.exists(path):
-                try:
-                    download(im["id"], region, path)
-                except BlankImage as e:
-                    print(f"  [{i}/{len(images)}] {im['date']} skipped: {e}")
-                    continue
-                except Exception as e:
-                    print(f"  [{i}/{len(images)}] {im['date']} FAILED: {e}")
-                    continue
-                print(f"  [{i}/{len(images)}] {fname}  cloud {im['cloud_pct']}%")
             row = {"wave_height_ft": ""}
             row.update(old.get(im["date"], {}))
             row.update({

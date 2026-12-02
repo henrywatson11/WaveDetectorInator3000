@@ -5,8 +5,10 @@ Fixes the problems in WaveDetetorModelMK2.ipynb:
     out of order (the notebook paired a shuffled generator with a sorted list)
   * the pretrained CNN is actually used for features (the notebook replaced
     InceptionV3 with its small CNN's 4-value softmax)
-  * evaluation is leave-one-year-out cross-validation instead of one tiny split,
-    so every image is tested once by a model that never saw that year
+  * evaluation is cross-validation instead of one tiny split: leave-one-year-out
+    (new days at known beaches) and, with 2+ spots, leave-one-beach-out (a
+    beach the model has never seen), so every image is tested by a model that
+    never saw that year / that beach
 
 Compares four feature sets with the same logistic regression:
   season     - day-of-year only. If this does as well as the image models, they
@@ -66,7 +68,8 @@ def sea_mask(imgs):
     med = np.median(imgs.astype(np.float32), axis=0)
     r, g, b = med[..., 0], med[..., 1], med[..., 2]
     brightness = med.mean(axis=2)
-    water = (brightness < 90) & (b + g > 1.6 * r)
+    # sea is blue~green >> red; dark forest is also low-red but has blue ~half of green
+    water = (brightness < 90) & (b + g > 1.6 * r) & (b > 0.85 * g)
     # Dark roofs and trees also pass the colour test; keep only the largest
     # connected region (the open sea), then fill small holes like rocks/foam.
     labels, n = ndimage.label(ndimage.binary_opening(water, iterations=2))
@@ -74,6 +77,13 @@ def sea_mask(imgs):
         return water
     sizes = ndimage.sum(np.ones_like(labels), labels, range(1, n + 1))
     sea = labels == (np.argmax(sizes) + 1)
+    # The surf zone itself is often turbid or foamy in the median, so it fails
+    # the strict water test. Grow the sea up to ~250 m toward shore through
+    # anything that isn't clearly land: sand and roofs are red > blue,
+    # vegetation is green >> blue; foam and turbid water are neither.
+    not_land = (b >= 0.95 * r) & (b > 0.75 * g)
+    for _ in range(25):
+        sea = sea | (ndimage.binary_dilation(sea) & not_land)
     return ndimage.binary_fill_holes(ndimage.binary_closing(sea, iterations=3))
 
 
@@ -107,7 +117,7 @@ def season_features(rows):
     return np.stack([np.sin(ang), np.cos(ang)], axis=1)
 
 
-def evaluate(name, X, y_cls, y_hs, groups, out_dir):
+def evaluate(name, X, y_cls, y_hs, groups, out_dir, cv_name):
     cv = LeaveOneGroupOut()
     clf = make_pipeline(StandardScaler(),
                         LogisticRegression(C=0.1 if X.shape[1] > 100 else 1.0,
@@ -121,9 +131,9 @@ def evaluate(name, X, y_cls, y_hs, groups, out_dir):
     fig, ax = plt.subplots(figsize=(5.5, 5))
     ConfusionMatrixDisplay(cm, display_labels=[f"{c} ft" for c in labels]).plot(
         ax=ax, cmap="Blues", colorbar=False, values_format="d")
-    ax.set_title(f"{name}: leave-one-year-out")
+    ax.set_title(f"{name}: leave-one-{cv_name}-out")
     fig.tight_layout()
-    fig.savefig(os.path.join(out_dir, f"confusion_{name}.png"), dpi=120)
+    fig.savefig(os.path.join(out_dir, f"confusion_{cv_name}_{name}.png"), dpi=120)
     plt.close(fig)
 
     # "within one class": predicted bin is the true bin or a neighbour
@@ -136,6 +146,14 @@ def evaluate(name, X, y_cls, y_hs, groups, out_dir):
         "hs_mae_m": round(mean_absolute_error(y_hs, hs_pred), 3),
         "hs_corr": round(float(np.corrcoef(y_hs, hs_pred)[0, 1]), 3),
     }, pred, hs_pred
+
+
+def print_table(title, results):
+    print(f"\n{title}")
+    print(f"{'model':<15}{'acc':>7}{'bal_acc':>9}{'±1 cls':>8}{'Hs MAE':>8}{'Hs r':>7}")
+    for name, m in results.items():
+        print(f"{name:<15}{m['accuracy']:>7}{m['balanced_accuracy']:>9}"
+              f"{m.get('within_one_class', ''):>8}{m['hs_mae_m']:>8}{m.get('hs_corr', ''):>7}")
 
 
 def main():
@@ -156,7 +174,7 @@ def main():
         r, imgs = load_spot(args.data, spot)
         mask = sea_mask(imgs)
         plt.imsave(os.path.join(args.out, f"sea_mask_{spot}.png"), mask, cmap="gray")
-        print(f"{spot}: {len(r)} images, sea mask {mask.mean():.0%} of frame")
+        print(f"{spot}: {len(r)} images, sea mask {mask.mean():.0%} of frame", flush=True)
         rows += [dict(x, spot=spot) for x in r]
         white.append(whitewater_features(imgs, mask))
         cnn.append(cnn_features(imgs, device))
@@ -164,7 +182,7 @@ def main():
 
     y_cls = np.array([r["size_class"] for r in rows])
     y_hs = np.array([float(r["hs_m"]) for r in rows])
-    groups = np.array([r["date"][:4] for r in rows])     # hold out a whole year at a time
+    spot_of = np.array([r["spot"] for r in rows])
     season = season_features(rows)
 
     feature_sets = {
@@ -174,46 +192,88 @@ def main():
         "cnn+white": np.hstack([cnn, white]),
     }
 
+    # Two tests:
+    #   year - hold out one calendar year at a time (all spots); "can it read
+    #          new days at beaches it knows?"
+    #   spot - hold out one beach at a time; "can it read a beach it has never
+    #          seen?" This is the one that matters for finding new surf spots.
+    cvs = {"year": np.array([r["date"][:4] for r in rows])}
+    if len(spots) > 1:
+        cvs["spot"] = spot_of
+
     majority = DummyClassifier(strategy="most_frequent").fit(y_cls, y_cls).predict(y_cls)
-    results = {"majority_class": {
+    baseline = {
         "accuracy": round(accuracy_score(y_cls, majority), 3),
         "balanced_accuracy": round(balanced_accuracy_score(y_cls, majority), 3),
         "hs_mae_m": round(mean_absolute_error(y_hs, np.full_like(y_hs, np.median(y_hs))), 3),
-    }}
-    preds = {}
-    for name, X in feature_sets.items():
-        results[name], preds[name], preds[name + "_hs"] = evaluate(name, X, y_cls, y_hs, groups, args.out)
+    }
+    all_results, preds, per_spot = {}, {}, {}
+    for cv_name, groups in cvs.items():
+        results = {"majority_class": baseline}
+        for name, X in feature_sets.items():
+            results[name], preds[(cv_name, name)], preds[(cv_name, name + "_hs")] = evaluate(
+                name, X, y_cls, y_hs, groups, args.out, cv_name)
+        all_results[cv_name] = results
+
+    # per-beach scores for the beach-held-out test (each beach scored by a
+    # model that never saw it)
+    if "spot" in cvs:
+        for name in ("whitewater", "cnn+white"):
+            p, ph = preds[("spot", name)], preds[("spot", name + "_hs")]
+            per_spot[name] = {}
+            for s in spots:
+                m = spot_of == s
+                per_spot[name][s] = {
+                    "n": int(m.sum()),
+                    "balanced_accuracy": round(balanced_accuracy_score(y_cls[m], p[m]), 3),
+                    "hs_mae_m": round(mean_absolute_error(y_hs[m], ph[m]), 3),
+                    "hs_corr": round(float(np.corrcoef(y_hs[m], ph[m])[0, 1]), 3),
+                }
 
     with open(os.path.join(args.out, "metrics.json"), "w") as f:
         json.dump({"spots": spots, "n_images": len(rows),
                    "class_counts": {c: int((y_cls == c).sum()) for c in CLASSES},
-                   "results": results}, f, indent=2)
+                   "results": all_results, "per_spot_holdout": per_spot}, f, indent=2)
     with open(os.path.join(args.out, "predictions.csv"), "w", newline="") as f:
         w = csv.writer(f)
+        keys = [(c, n) for c in cvs for n in feature_sets]
         w.writerow(["spot", "date", "file", "hs_m", "true_class"]
-                   + [f"pred_{n}" for n in feature_sets] + [f"pred_hs_{n}" for n in feature_sets])
+                   + [f"pred_{c}_{n}" for c, n in keys] + [f"pred_hs_{c}_{n}" for c, n in keys])
         for i, r in enumerate(rows):
             w.writerow([r["spot"], r["date"], r["file"], r["hs_m"], y_cls[i]]
-                       + [preds[n][i] for n in feature_sets]
-                       + [round(float(preds[n + "_hs"][i]), 2) for n in feature_sets])
+                       + [preds[k][i] for k in keys]
+                       + [round(float(preds[(c, n + "_hs")][i]), 2) for c, n in keys])
 
-    # scatter: modelled vs predicted Hs for the best image model
-    best = max(feature_sets, key=lambda n: results[n]["hs_corr"])
-    fig, ax = plt.subplots(figsize=(5, 5))
-    ax.scatter(y_hs, preds[best + "_hs"], s=14, alpha=0.7)
-    lim = [0, max(y_hs.max(), preds[best + "_hs"].max()) * 1.05]
-    ax.plot(lim, lim, "k--", lw=1)
-    ax.set(xlim=lim, ylim=lim, xlabel="wave model Hs (m)", ylabel="predicted from image (m)",
-           title=f"{best}: r = {results[best]['hs_corr']}")
-    fig.tight_layout()
-    fig.savefig(os.path.join(args.out, "hs_scatter.png"), dpi=120)
-    plt.close(fig)
+    # scatter: modelled vs predicted Hs for the best image model, per test
+    for cv_name in cvs:
+        res = all_results[cv_name]
+        best = max(feature_sets, key=lambda n: res[n]["hs_corr"])
+        ph = preds[(cv_name, best + "_hs")]
+        fig, ax = plt.subplots(figsize=(5.5, 5.5))
+        for s in spots:
+            m = spot_of == s
+            ax.scatter(y_hs[m], ph[m], s=8, alpha=0.6, label=s)
+        lim = [0, max(y_hs.max(), ph.max()) * 1.05]
+        ax.plot(lim, lim, "k--", lw=1)
+        ax.set(xlim=lim, ylim=lim, xlabel="wave model Hs (m)", ylabel="predicted from image (m)",
+               title=f"{best}, leave-one-{cv_name}-out: r = {res[best]['hs_corr']}")
+        if len(spots) > 1:
+            ax.legend(fontsize=7, markerscale=1.5)
+        fig.tight_layout()
+        fig.savefig(os.path.join(args.out, f"hs_scatter_{cv_name}.png"), dpi=120)
+        plt.close(fig)
 
-    print(f"\n{len(rows)} images, classes " + ", ".join(f"{c}={int((y_cls == c).sum())}" for c in CLASSES))
-    print(f"{'model':<15}{'acc':>7}{'bal_acc':>9}{'±1 cls':>8}{'Hs MAE':>8}{'Hs r':>7}")
-    for name, m in results.items():
-        print(f"{name:<15}{m['accuracy']:>7}{m['balanced_accuracy']:>9}"
-              f"{m.get('within_one_class', ''):>8}{m['hs_mae_m']:>8}{m.get('hs_corr', ''):>7}")
+    print(f"\n{len(rows)} images from {len(spots)} spots, classes "
+          + ", ".join(f"{c}={int((y_cls == c).sum())}" for c in CLASSES))
+    print_table("Leave-one-YEAR-out (new days, known beaches)", all_results["year"])
+    if "spot" in all_results:
+        print_table("Leave-one-BEACH-out (beach never seen in training)", all_results["spot"])
+        print(f"\nPer held-out beach (cnn+white | whitewater):")
+        print(f"{'spot':<18}{'n':>5}{'bal_acc':>9}{'Hs r':>7}{'MAE':>7}  |{'bal_acc':>8}{'Hs r':>7}{'MAE':>7}")
+        for s in spots:
+            a, b = per_spot["cnn+white"][s], per_spot["whitewater"][s]
+            print(f"{s:<18}{a['n']:>5}{a['balanced_accuracy']:>9}{a['hs_corr']:>7}{a['hs_mae_m']:>7}  |"
+                  f"{b['balanced_accuracy']:>8}{b['hs_corr']:>7}{b['hs_mae_m']:>7}")
 
 
 if __name__ == "__main__":
