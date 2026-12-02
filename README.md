@@ -1,6 +1,66 @@
 # WaveDetectorInator3000
 by Tucker Corwen and Henry Watson
 
+Estimating surf size from Sentinel-2 satellite images, as a first step towards finding new surf spots.
+
+The original 2023 project (kept [below](#original-project-2023)) reached 48% accuracy on 23 hand-labelled Biarritz images, which was the same as always guessing 2–4 ft. The current pipeline downloads images straight from Google Earth Engine, labels them automatically from historical wave-model data, and evaluates on beaches the model has never seen.
+
+## Results
+
+On **four beaches never used for training or for any design decision** (Lacanau, Zarautz, Guincho, Ocean Beach; 1,261 images), a model trained on ten other spots gets:
+
+| Model | Exact class | Balanced accuracy | Within ±1 class | Height error | Correlation |
+|---|---|---|---|---|---|
+| Always guess the most common class | 30% | 20% | 68% | 0.58 m | — |
+| **Whitewater fraction** | 38% | **53%** | 87% | **0.36 m** | **0.84** |
+| ResNet-50 features | 42% | 36% | 87% | 0.62 m | 0.68 |
+| ResNet-50 + whitewater | 45% | 39% | **90%** | 0.50 m | 0.79 |
+
+Size classes are 0–2, 2–4, 4–6, 6–8 and 8+ ft of modelled significant wave height. "Height error" is mean absolute error in metres.
+
+![Predicted vs modelled wave height on the four unseen beaches](results_test/hs_scatter_unseen.png)
+
+What this shows:
+
+- **Breaking-wave foam carries most of the signal.** The fraction of bright whitewater pixels over the sea transfers to new beaches. ResNet-50 features mostly learn what each training beach looks like, so they do well on known beaches but worse on new ones.
+- **On beaches it has trained on, ResNet-50 is best.** Holding out one year at a time across the ten training spots, ResNet-50 + whitewater reaches 0.84 correlation, 0.32 m error and 95% within ±1 class.
+- **Days under about 1 m can't be told apart.** At 10 m per pixel there is no visible foam, so every small day gets a similar prediction.
+- **Sheltered breaks need better labels.** Labels are offshore wave height. At Huntington (behind the Channel Islands), Anchor Point and Supertubos the swell that reaches the break is different, and the images and labels disagree.
+- **Per-beach calibration helps a little.** Fitting a linear correction on 10 labelled days at a new beach raises within ±1 class to 93–98%, but lowers balanced accuracy, because rare flat and huge days get pulled towards average.
+
+## How it works
+
+1. **[`gee_download.py`](gee_download.py)** finds Sentinel-2 surface-reflectance images of each spot in [`spots.json`](spots.json). It measures cloud only in a 6 km box around the spot, using Sentinel-2's own scene classification, instead of requiring a cloud-free 100 km scene. Biarritz goes from 45 usable images to 212. It downloads a 3 km × 3 km true-colour PNG per date (306 × 306 px at 10 m) and skips blank frames.
+2. **[`label_waves.py`](label_waves.py)** labels each image with modelled wave height, period and direction at the satellite pass time (about 11:00 UTC), from the free [Open-Meteo marine archive](https://open-meteo.com/en/docs/marine-weather-api). It uses Météo-France's wave model from October 2021 and ERA5 before that, with ERA5 scaled per spot to match Météo-France where they overlap.
+3. **[`train.py`](train.py)** builds two kinds of features: the whitewater fraction over each spot's automatically detected sea area, and frozen ImageNet ResNet-50 features. It trains logistic regression (size class) and ridge regression (height), and evaluates with leave-one-year-out and leave-one-beach-out cross-validation.
+4. **[`test_unseen.py`](test_unseen.py)** trains once on all spots in `data/` and scores the held-out beaches in `data_test/` (listed in [`test_spots.json`](test_spots.json)).
+
+Results and plots are written to [`results/`](results) and [`results_test/`](results_test). Label indexes (`data*/<spot>/index.csv`) are committed; the images are not, since `gee_download.py` re-creates them.
+
+## Running it
+
+You need a Google account with an [Earth Engine Cloud project](https://code.earthengine.google.com/register) (free for noncommercial use). Set your project ID in `PROJECT` at the top of `gee_download.py`.
+
+```bash
+python3 -m venv ~/.venvs/gee
+~/.venvs/gee/bin/pip install earthengine-api requests torch torchvision scikit-learn scipy pillow matplotlib
+~/.venvs/gee/bin/earthengine authenticate
+```
+
+Then, from the repo folder:
+
+```bash
+~/.venvs/gee/bin/python gee_download.py                 # images for spots.json  -> data/
+~/.venvs/gee/bin/python label_waves.py                  # wave labels            -> data/*/index.csv
+~/.venvs/gee/bin/python train.py                        # cross-validation       -> results/
+~/.venvs/gee/bin/python gee_download.py --spots test_spots.json --out data_test
+~/.venvs/gee/bin/python label_waves.py --spots test_spots.json --data data_test
+~/.venvs/gee/bin/python test_unseen.py                  # unseen-beach test      -> results_test/
+```
+
+To add a spot, add its centre point and an offshore `wave_point` to `spots.json`. Downloading all ten spots (3,740 images, about 800 MB) takes a few minutes; re-running skips images already on disk and keeps any labels typed into `wave_height_ft`.
+
+## Original project (2023)
 
 Wave Classifier with Satellite Images
 Welcome to the Wave Classifier repository! This project leverages state-of-the-art deep learning techniques to classify ocean waves using satellite images. Understanding and categorizing wave patterns in satellite imagery is a first step to being able to find new surf spots around the world.  
