@@ -1,0 +1,26 @@
+[
+  {
+    "name": "lacanau",
+    "lat": 45.0010, "lon": -1.2040,
+    "half_size_m": 1500, "cloud_check_m": 3000,
+    "wave_point": { "lat": 45.00, "lon": -1.28, "era5_lat": 45.0, "era5_lon": -1.5 }
+  },
+  {
+    "name": "zarautz",
+    "lat": 43.2880, "lon": -2.1750,
+    "half_size_m": 1500, "cloud_check_m": 3000,
+    "wave_point": { "lat": 43.33, "lon": -2.17, "era5_lat": 43.5, "era5_lon": -2.0 }
+  },
+  {
+    "name": "guincho",
+    "lat": 38.7320, "lon": -9.4750,
+    "half_size_m": 1500, "cloud_check_m": 3000,
+    "wave_point": { "lat": 38.73, "lon": -9.54, "era5_lat": 38.5, "era5_lon": -10.0 }
+  },
+  {
+    "name": "ocean_beach",
+    "lat": 37.7600, "lon": -122.5110,
+    "half_size_m": 1500, "cloud_check_m": 3000,
+    "wave_point": { "lat": 37.76, "lon": -122.58, "era5_lat": 37.5, "era5_lon": -123.0 }
+  }
+]
