@@ -1,0 +1,220 @@
+{
+  "spots": [
+    "anchor_point",
+    "biarritz",
+    "ericeira",
+    "hossegor",
+    "huntington",
+    "jeffreys_bay",
+    "mundaka",
+    "nazare",
+    "puerto_escondido",
+    "supertubos"
+  ],
+  "n_images": 3740,
+  "class_counts": {
+    "0-2": 83,
+    "2-4": 1310,
+    "4-6": 1124,
+    "6-8": 732,
+    "8+": 491
+  },
+  "results": {
+    "year": {
+      "majority_class": {
+        "accuracy": 0.35,
+        "balanced_accuracy": 0.2,
+        "hs_mae_m": 0.588
+      },
+      "season": {
+        "accuracy": 0.139,
+        "balanced_accuracy": 0.274,
+        "within_one_class": 0.477,
+        "hs_mae_m": 0.596,
+        "hs_corr": 0.178
+      },
+      "whitewater": {
+        "accuracy": 0.299,
+        "balanced_accuracy": 0.438,
+        "within_one_class": 0.766,
+        "hs_mae_m": 0.445,
+        "hs_corr": 0.661
+      },
+      "cnn": {
+        "accuracy": 0.578,
+        "balanced_accuracy": 0.514,
+        "within_one_class": 0.949,
+        "hs_mae_m": 0.338,
+        "hs_corr": 0.824
+      },
+      "cnn+white": {
+        "accuracy": 0.584,
+        "balanced_accuracy": 0.518,
+        "within_one_class": 0.953,
+        "hs_mae_m": 0.318,
+        "hs_corr": 0.84
+      }
+    },
+    "spot": {
+      "majority_class": {
+        "accuracy": 0.35,
+        "balanced_accuracy": 0.2,
+        "hs_mae_m": 0.588
+      },
+      "season": {
+        "accuracy": 0.15,
+        "balanced_accuracy": 0.276,
+        "within_one_class": 0.473,
+        "hs_mae_m": 0.625,
+        "hs_corr": -0.015
+      },
+      "whitewater": {
+        "accuracy": 0.265,
+        "balanced_accuracy": 0.395,
+        "within_one_class": 0.741,
+        "hs_mae_m": 0.483,
+        "hs_corr": 0.592
+      },
+      "cnn": {
+        "accuracy": 0.343,
+        "balanced_accuracy": 0.288,
+        "within_one_class": 0.814,
+        "hs_mae_m": 0.61,
+        "hs_corr": 0.576
+      },
+      "cnn+white": {
+        "accuracy": 0.355,
+        "balanced_accuracy": 0.299,
+        "within_one_class": 0.821,
+        "hs_mae_m": 0.622,
+        "hs_corr": 0.603
+      }
+    }
+  },
+  "per_spot_holdout": {
+    "whitewater": {
+      "anchor_point": {
+        "n": 335,
+        "balanced_accuracy": 0.311,
+        "hs_mae_m": 0.46,
+        "hs_corr": 0.463
+      },
+      "biarritz": {
+        "n": 212,
+        "balanced_accuracy": 0.567,
+        "hs_mae_m": 0.352,
+        "hs_corr": 0.889
+      },
+      "ericeira": {
+        "n": 543,
+        "balanced_accuracy": 0.54,
+        "hs_mae_m": 0.288,
+        "hs_corr": 0.882
+      },
+      "hossegor": {
+        "n": 208,
+        "balanced_accuracy": 0.501,
+        "hs_mae_m": 0.334,
+        "hs_corr": 0.885
+      },
+      "huntington": {
+        "n": 394,
+        "balanced_accuracy": 0.33,
+        "hs_mae_m": 0.698,
+        "hs_corr": 0.519
+      },
+      "jeffreys_bay": {
+        "n": 297,
+        "balanced_accuracy": 0.377,
+        "hs_mae_m": 0.474,
+        "hs_corr": 0.645
+      },
+      "mundaka": {
+        "n": 341,
+        "balanced_accuracy": 0.402,
+        "hs_mae_m": 0.387,
+        "hs_corr": 0.83
+      },
+      "nazare": {
+        "n": 506,
+        "balanced_accuracy": 0.472,
+        "hs_mae_m": 0.376,
+        "hs_corr": 0.819
+      },
+      "puerto_escondido": {
+        "n": 406,
+        "balanced_accuracy": 0.075,
+        "hs_mae_m": 0.517,
+        "hs_corr": 0.825
+      },
+      "supertubos": {
+        "n": 498,
+        "balanced_accuracy": 0.269,
+        "hs_mae_m": 0.808,
+        "hs_corr": 0.556
+      }
+    },
+    "cnn+white": {
+      "anchor_point": {
+        "n": 335,
+        "balanced_accuracy": 0.192,
+        "hs_mae_m": 0.503,
+        "hs_corr": 0.373
+      },
+      "biarritz": {
+        "n": 212,
+        "balanced_accuracy": 0.347,
+        "hs_mae_m": 0.54,
+        "hs_corr": 0.833
+      },
+      "ericeira": {
+        "n": 543,
+        "balanced_accuracy": 0.562,
+        "hs_mae_m": 0.529,
+        "hs_corr": 0.798
+      },
+      "hossegor": {
+        "n": 208,
+        "balanced_accuracy": 0.41,
+        "hs_mae_m": 0.389,
+        "hs_corr": 0.815
+      },
+      "huntington": {
+        "n": 394,
+        "balanced_accuracy": 0.232,
+        "hs_mae_m": 0.748,
+        "hs_corr": 0.279
+      },
+      "jeffreys_bay": {
+        "n": 297,
+        "balanced_accuracy": 0.289,
+        "hs_mae_m": 0.698,
+        "hs_corr": 0.271
+      },
+      "mundaka": {
+        "n": 341,
+        "balanced_accuracy": 0.333,
+        "hs_mae_m": 0.536,
+        "hs_corr": 0.651
+      },
+      "nazare": {
+        "n": 506,
+        "balanced_accuracy": 0.48,
+        "hs_mae_m": 0.498,
+        "hs_corr": 0.769
+      },
+      "puerto_escondido": {
+        "n": 406,
+        "balanced_accuracy": 0.311,
+        "hs_mae_m": 0.439,
+        "hs_corr": 0.166
+      },
+      "supertubos": {
+        "n": 498,
+        "balanced_accuracy": 0.222,
+        "hs_mae_m": 1.125,
+        "hs_corr": 0.431
+      }
+    }
+  }
+}
