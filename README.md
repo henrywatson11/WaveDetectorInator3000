@@ -27,12 +27,13 @@ What this shows:
 - **Days under about 1 m can't be told apart.** At 10 m per pixel there is no visible foam, so every small day gets a similar prediction.
 - **Sheltered breaks need better labels.** Labels are offshore wave height. At Huntington (behind the Channel Islands), Anchor Point and Supertubos the swell that reaches the break is different, and the images and labels disagree.
 - **Per-beach calibration helps a little.** Fitting a linear correction on 10 labelled days at a new beach raises within ±1 class to 93–98%, but lowers balanced accuracy, because rare flat and huge days get pulled towards average.
+- **Swell-line spacing gives a rough period, but doesn't improve height.** Measuring the spacing of swell lines offshore (from the colour images, or from raw near-infrared, where swell is much clearer) predicts swell period only a little better than the date alone, and adding it leaves height predictions about where whitewater alone puts them. On the unseen beaches, whitewater + infrared swell scores 88% within ±1 class and 0.85 correlation, against whitewater's 87% and 0.84. Neither version fixes the slight overestimate on 12–15 s days.
 
 ## How it works
 
 1. **[`gee_download.py`](gee_download.py)** finds Sentinel-2 surface-reflectance images of each spot in [`spots.json`](spots.json). It measures cloud only in a 6 km box around the spot, using Sentinel-2's own scene classification, instead of requiring a cloud-free 100 km scene. Biarritz goes from 45 usable images to 212. It downloads a 3 km × 3 km true-colour PNG per date (306 × 306 px at 10 m) and skips blank frames.
 2. **[`label_waves.py`](label_waves.py)** labels each image with modelled wave height, period and direction at the satellite pass time (about 11:00 UTC), from the free [Open-Meteo marine archive](https://open-meteo.com/en/docs/marine-weather-api). It uses Météo-France's wave model from October 2021 and ERA5 before that, with ERA5 scaled per spot to match Météo-France where they overlap.
-3. **[`train.py`](train.py)** builds two kinds of features: the whitewater fraction over each spot's automatically detected sea area, and frozen ImageNet ResNet-50 features. It trains logistic regression (size class) and ridge regression (height), and evaluates with leave-one-year-out and leave-one-beach-out cross-validation.
+3. **[`train.py`](train.py)** builds three kinds of features: the whitewater fraction over each spot's automatically detected sea area; swell-line spacing from a 2D Fourier transform of offshore sea tiles, both from the colour images and from raw 16-bit near-infrared over a 6 km box (`gee_download.py --nir`); and frozen ImageNet ResNet-50 features. It trains logistic regression (size class) and ridge regression (height, and period as a check), and evaluates with leave-one-year-out and leave-one-beach-out cross-validation.
 4. **[`test_unseen.py`](test_unseen.py)** trains once on all spots in `data/` and scores the held-out beaches in `data_test/` (listed in [`test_spots.json`](test_spots.json)).
 
 Results and plots are written to [`results/`](results) and [`results_test/`](results_test). Label indexes (`data*/<spot>/index.csv`) are committed; the images are not, since `gee_download.py` re-creates them.
@@ -52,13 +53,15 @@ Then, from the repo folder:
 ```bash
 ~/.venvs/gee/bin/python gee_download.py                 # images for spots.json  -> data/
 ~/.venvs/gee/bin/python label_waves.py                  # wave labels            -> data/*/index.csv
+~/.venvs/gee/bin/python gee_download.py --nir           # raw infrared, 6 km box -> data/*/*_nir.npz
 ~/.venvs/gee/bin/python train.py                        # cross-validation       -> results/
 ~/.venvs/gee/bin/python gee_download.py --spots test_spots.json --out data_test
 ~/.venvs/gee/bin/python label_waves.py --spots test_spots.json --data data_test
+~/.venvs/gee/bin/python gee_download.py --nir --spots test_spots.json --out data_test
 ~/.venvs/gee/bin/python test_unseen.py                  # unseen-beach test      -> results_test/
 ```
 
-To add a spot, add its centre point and an offshore `wave_point` to `spots.json`. Downloading all ten spots (3,740 images, about 800 MB) takes a few minutes; re-running skips images already on disk and keeps any labels typed into `wave_height_ft`.
+To add a spot, add its centre point and an offshore `wave_point` to `spots.json`. Downloading all ten spots (3,740 images, about 800 MB) takes a few minutes; re-running skips images already on disk and keeps any labels typed into `wave_height_ft`. The infrared download is larger (about 2.5 GB for the ten spots). If you skip it, the infrared features are set to zero and the other models still run.
 
 ## Original project (2023)
 

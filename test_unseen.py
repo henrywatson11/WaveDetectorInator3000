@@ -56,15 +56,38 @@ def scores(y_cls, pred_cls, y_hs, pred_hs):
 def load(data_dir, device):
     spots = sorted(d for d in os.listdir(data_dir)
                    if os.path.exists(os.path.join(data_dir, d, "index.csv")))
-    rows, white, cnn = [], [], []
+    rows, white, swell, swell_nir, cnn = [], [], [], [], []
     for s in spots:
         r, imgs = T.load_spot(data_dir, s)
         mask = T.sea_mask(imgs)
-        print(f"  {s}: {len(r)} images, sea mask {mask.mean():.0%}", flush=True)
+        size, tiles = T.swell_tiles(mask)
+        print(f"  {s}: {len(r)} images, sea mask {mask.mean():.0%}, "
+              f"{len(tiles)} swell tiles of {size}px", flush=True)
         rows += [dict(x, spot=s) for x in r]
         white.append(T.whitewater_features(imgs, mask))
+        swell.append(T.swell_features(imgs, mask))
+        nir = T.load_nir(data_dir, s, r)
+        if nir is None:
+            print(f"    no NIR files for {s}; NIR features set to 0")
+            swell_nir.append(np.zeros((len(r), 4 + len(T.NIR_BANDS))))
+        else:
+            fn, n_t, t_size = T.nir_swell_features(nir)
+            print(f"    NIR {nir.shape[1]}x{nir.shape[2]}px, {n_t} swell tiles of {t_size}px", flush=True)
+            swell_nir.append(fn)
+            del nir
         cnn.append(T.cnn_features(imgs, device))
-    return spots, rows, np.concatenate(white), np.concatenate(cnn)
+    return (spots, rows, np.concatenate(white), np.concatenate(swell),
+            np.concatenate(swell_nir), np.concatenate(cnn))
+
+
+def periods(rows):
+    """Modelled swell period per image; the odd missing value gets its spot's median."""
+    per = np.array([float(r["period_s"]) if r.get("period_s") else np.nan for r in rows])
+    spot = np.array([r["spot"] for r in rows])
+    for s in set(spot):
+        m = (spot == s) & np.isnan(per)
+        per[m] = np.nanmedian(per[spot == s])
+    return per
 
 
 def main():
@@ -80,22 +103,28 @@ def main():
     device = "mps" if torch.backends.mps.is_available() else "cpu"
 
     print("training spots:")
-    tr_spots, tr_rows, tr_white, tr_cnn = load(args.train_data, device)
+    tr_spots, tr_rows, tr_white, tr_swell, tr_nir, tr_cnn = load(args.train_data, device)
     print("test spots (never seen):")
-    te_spots, te_rows, te_white, te_cnn = load(args.test_data, device)
+    te_spots, te_rows, te_white, te_swell, te_nir, te_cnn = load(args.test_data, device)
 
     y_tr = np.array([r["size_class"] for r in tr_rows])
     hs_tr = np.array([float(r["hs_m"]) for r in tr_rows])
     y_te = np.array([r["size_class"] for r in te_rows])
     hs_te = np.array([float(r["hs_m"]) for r in te_rows])
     spot_te = np.array([r["spot"] for r in te_rows])
+    per_tr, per_te = periods(tr_rows), periods(te_rows)
 
     feats = {
         "whitewater": (tr_white, te_white),
+        "swell": (tr_swell, te_swell),
+        "white+swell": (np.hstack([tr_white, tr_swell]), np.hstack([te_white, te_swell])),
+        "swell_nir": (tr_nir, te_nir),
+        "white+swell_nir": (np.hstack([tr_white, tr_nir]), np.hstack([te_white, te_nir])),
         "cnn": (tr_cnn, te_cnn),
         "cnn+white": (np.hstack([tr_cnn, tr_white]), np.hstack([te_cnn, te_white])),
     }
     majority = max(set(y_tr), key=list(y_tr).count)
+    period_preds = {"majority_class": np.full(len(y_te), np.median(per_tr))}
     preds = {"majority_class": (np.full(len(y_te), majority), np.full(len(y_te), np.median(hs_tr)))}
     for name, (Xtr, Xte) in feats.items():
         big = Xtr.shape[1] > 100
@@ -103,14 +132,22 @@ def main():
             C=0.1 if big else 1.0, class_weight="balanced", max_iter=5000)).fit(Xtr, y_tr)
         reg = make_pipeline(StandardScaler(), Ridge(alpha=100.0 if big else 1.0)).fit(Xtr, hs_tr)
         preds[name] = (clf.predict(Xte), reg.predict(Xte))
+        reg_t = make_pipeline(StandardScaler(), Ridge(alpha=100.0 if big else 1.0)).fit(Xtr, per_tr)
+        period_preds[name] = reg_t.predict(Xte)
 
     # Overall and per-beach scores, no calibration
     results = {"overall": {}, "per_spot": {s: {} for s in te_spots}}
+    def period_scores(t, p):
+        return {"period_mae_s": round(float(np.abs(t - p).mean()), 3),
+                "period_corr": round(float(np.corrcoef(t, p)[0, 1]), 3) if p.std() > 0 else 0.0}
+
     for name, (pc, ph) in preds.items():
-        results["overall"][name] = scores(y_te, pc, hs_te, ph)
+        pp = period_preds[name]
+        results["overall"][name] = {**scores(y_te, pc, hs_te, ph), **period_scores(per_te, pp)}
         for s in te_spots:
             m = spot_te == s
-            results["per_spot"][s][name] = scores(y_te[m], pc[m], hs_te[m], ph[m])
+            results["per_spot"][s][name] = {**scores(y_te[m], pc[m], hs_te[m], ph[m]),
+                                            **period_scores(per_te[m], pp[m])}
 
     # Per-beach calibration with K labelled days (classes come from the calibrated Hs)
     rng = np.random.default_rng(0)
@@ -153,7 +190,7 @@ def main():
     fig, axes = plt.subplots(1, len(te_spots), figsize=(4 * len(te_spots), 4.2), squeeze=False)
     for ax, s in zip(axes[0], te_spots):
         m = spot_te == s
-        for name, c in (("whitewater", "C0"), ("cnn+white", "C1")):
+        for name, c in (("whitewater", "C0"), ("white+swell_nir", "C3")):
             ax.scatter(hs_te[m], preds[name][1][m], s=8, alpha=0.5, c=c,
                        label=f"{name} r={results['per_spot'][s][name]['hs_corr']}")
         lim = [0, max(hs_te[m].max(), 4) * 1.05]
@@ -167,10 +204,11 @@ def main():
 
     def table(title, res):
         print(f"\n{title}")
-        print(f"{'model':<15}{'n':>6}{'acc':>7}{'bal_acc':>9}{'±1 cls':>8}{'Hs MAE':>8}{'Hs r':>7}")
+        print(f"{'model':<15}{'n':>6}{'acc':>7}{'bal_acc':>9}{'±1 cls':>8}{'Hs MAE':>8}{'Hs r':>7}{'T MAE':>7}{'T r':>7}")
         for name, m in res.items():
             print(f"{name:<15}{m['n']:>6}{m['accuracy']:>7}{m['balanced_accuracy']:>9}"
-                  f"{m['within_one_class']:>8}{m['hs_mae_m']:>8}{m['hs_corr']:>7}")
+                  f"{m['within_one_class']:>8}{m['hs_mae_m']:>8}{m['hs_corr']:>7}"
+                  f"{m['period_mae_s']:>7}{m['period_corr']:>7}")
 
     print(f"\nTrained on {len(tr_rows)} images from {len(tr_spots)} spots; "
           f"testing on {len(te_rows)} images from {len(te_spots)} unseen spots")

@@ -3,3 +3,4 @@ data/**/*.png
 __pycache__/
 *.log
 data_test/**/*.png
+data*/**/*.npz

@@ -19,10 +19,12 @@ import csv
 import json
 import os
 import sys
+import io
 import time
 from concurrent.futures import ThreadPoolExecutor
 
 import ee
+import numpy as np
 import requests
 
 PROJECT = "ee-henryuwatson"
@@ -103,6 +105,50 @@ def download(img_id, region, path, scale=10):
     raise RuntimeError(f"download failed ({r.status_code}): {r.text[:200]}")
 
 
+def download_nir(img_id, region, path, scale=10):
+    """Raw near-infrared band (B8, 10 m) as 16-bit surface reflectance x 10000.
+
+    Water is near-black in NIR and land/foam bright, so swell lines and sun
+    glint show far more contrast than in the 8-bit RGB PNGs.
+    """
+    url = ee.Image(img_id).select("B8").getDownloadURL(
+        {"region": region, "scale": scale, "format": "NPY"})
+    for attempt in range(3):
+        r = requests.get(url, timeout=180)
+        if r.ok:
+            a = np.load(io.BytesIO(r.content))["B8"]
+            np.savez_compressed(path, nir=np.clip(a, 0, 65535).astype(np.uint16))
+            return
+        time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"NIR download failed ({r.status_code}): {r.text[:200]}")
+
+
+def download_nir_for_index(spot, out_dir, workers):
+    """Fetch NIR over the larger cloud-checked box for every image already in index.csv."""
+    index_path = os.path.join(out_dir, spot["name"], "index.csv")
+    if not os.path.exists(index_path):
+        print(f"{spot['name']}: no index.csv, run without --nir first")
+        return
+    with open(index_path) as f:
+        rows = list(csv.DictReader(f))
+    region = box(spot["lon"], spot["lat"], spot.get("cloud_check_m", 3000))
+
+    def one(r):
+        path = os.path.join(out_dir, spot["name"], r["file"].replace(".png", "_nir.npz"))
+        if os.path.exists(path):
+            return True
+        try:
+            download_nir(r["image_id"], region, path)
+            return True
+        except Exception as e:
+            print(f"  {r['date']} NIR FAILED: {e}", flush=True)
+            return False
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        ok = list(pool.map(one, rows))
+    print(f"{spot['name']}: NIR {sum(ok)}/{len(rows)} images", flush=True)
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -114,6 +160,8 @@ def main():
     ap.add_argument("--out", default=os.path.join(here, "data"))
     ap.add_argument("--list-only", action="store_true")
     ap.add_argument("--workers", type=int, default=8, help="parallel downloads")
+    ap.add_argument("--nir", action="store_true",
+                    help="download raw near-infrared (6 km box) for images already in each index.csv")
     args = ap.parse_args()
 
     ee.Initialize(project=PROJECT)
@@ -123,6 +171,11 @@ def main():
         spots = [s for s in spots if s["name"] == args.spot]
         if not spots:
             sys.exit(f"no spot named {args.spot!r} in {args.spots}")
+
+    if args.nir:
+        for spot in spots:
+            download_nir_for_index(spot, args.out, args.workers)
+        return
 
     for spot in spots:
         name = spot["name"]
